@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jurnal Penggunaan Laboratorium Komputer</title>
+    <!-- Tailwind CSS untuk tampilan -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Library SheetJS untuk Export ke Excel -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body class="bg-slate-100 min-h-screen p-4 md:p-8 font-sans">
+
+    <div class="max-w-6xl mx-auto space-y-6">
+        
+        <!-- Header -->
+        <header class="bg-indigo-700 text-white p-6 rounded-xl shadow-lg flex justify-between items-center">
+            <div>
+                <h1 class="text-2xl font-bold">Jurnal Lab Komputer</h1>
+                <p class="text-indigo-200 text-sm mt-1">Catat dan unduh riwayat penggunaan laboratorium komputer</p>
+            </div>
+            <button onclick="exportToExcel()" class="bg-emerald-500 hover:bg-emerald-600 text-white font-semibold px-4 py-2 rounded-lg shadow flex items-center gap-2 transition">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                Unduh Excel
+            </button>
+        </header>
+
+        <!-- Form Input -->
+        <section class="bg-white p-6 rounded-xl shadow-md">
+            <h2 class="text-lg font-semibold text-slate-800 mb-4 border-b pb-2">Tambah Entry Baru</h2>
+            <form id="journalForm" onsubmit="addEntry(event)" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Jam / Sesi</label>
+                    <input type="text" id="jam" placeholder="Contoh: 07.00 - 08.30 / Ke-1" required
+                        class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Nama Guru</label>
+                    <input type="text" id="namaGuru" placeholder="Nama lengkap & gelar" required
+                        class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Kelas</label>
+                    <input type="text" id="kelas" placeholder="Contoh: X IPA 1" required
+                        class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Mata Pelajaran</label>
+                    <input type="text" id="mataPelajaran" placeholder="Contoh: Informatika" required
+                        class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Materi</label>
+                    <input type="text" id="materi" placeholder="Materi pembelajaran" required
+                        class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Keterangan</label>
+                    <input type="text" id="keterangan" placeholder="Kondisi lab / Catatan" required
+                        class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+
+                <div class="md:col-span-3 flex justify-end">
+                    <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium px-6 py-2 rounded-lg transition">
+                        Simpan Data
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- Tabel Data -->
+        <section class="bg-white p-6 rounded-xl shadow-md overflow-x-auto">
+            <h2 class="text-lg font-semibold text-slate-800 mb-4">Riwayat Penggunaan</h2>
+            <table class="w-full text-left border-collapse min-w-[700px]">
+                <thead>
+                    <tr class="bg-slate-100 text-slate-600 text-sm font-semibold border-b">
+                        <th class="p-3">Tanggal</th>
+                        <th class="p-3">Jam</th>
+                        <th class="p-3">Nama Guru</th>
+                        <th class="p-3">Kelas</th>
+                        <th class="p-3">Mata Pelajaran</th>
+                        <th class="p-3">Materi</th>
+                        <th class="p-3">Keterangan</th>
+                        <th class="p-3 text-center">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="journalTableBody" class="divide-y text-sm text-slate-700">
+                    <!-- Data dimasukkan secara dinamis -->
+                </tbody>
+            </table>
+            <p id="emptyMessage" class="text-center text-slate-400 py-6">Belum ada data jurnal yang diisi.</p>
+        </section>
+
+    </div>
+
+    <script>
+        // Ambil data dari LocalStorage saat pertama dibuka
+        let journalData = JSON.parse(localStorage.getItem('labJournalData')) || [];
+
+        document.addEventListener('DOMContentLoaded', renderTable);
+
+        // Fungsi Tambah Data
+        function addEntry(e) {
+            e.preventDefault();
+
+            const now = new Date();
+            const tanggalFormatted = now.toLocaleDateString('id-ID', {
+                day: '2-digit', month: '2-digit', year: 'numeric'
+            });
+
+            const newEntry = {
+                id: Date.now(),
+                tanggal: tanggalFormatted,
+                jam: document.getElementById('jam').value,
+                namaGuru: document.getElementById('namaGuru').value,
+                kelas: document.getElementById('kelas').value,
+                mataPelajaran: document.getElementById('mataPelajaran').value,
+                materi: document.getElementById('materi').value,
+                keterangan: document.getElementById('keterangan').value
+            };
+
+            journalData.push(newEntry);
+            saveAndRender();
+            document.getElementById('journalForm').reset();
+        }
+
+        // Fungsi Hapus Data
+        function deleteEntry(id) {
+            if (confirm('Apakah Anda yakin ingin menghapus catatan ini?')) {
+                journalData = journalData.filter(item => item.id !== id);
+                saveAndRender();
+            }
+        }
+
+        // Simpan ke LocalStorage & Update Tampilan
+        function saveAndRender() {
+            localStorage.setItem('labJournalData', JSON.stringify(journalData));
+            renderTable();
+        }
+
+        // Tampilkan Data di Tabel
+        function renderTable() {
+            const tbody = document.getElementById('journalTableBody');
+            const emptyMessage = document.getElementById('emptyMessage');
+            tbody.innerHTML = '';
+
+            if (journalData.length === 0) {
+                emptyMessage.classList.remove('hidden');
+                return;
+            }
+
+            emptyMessage.classList.add('hidden');
+
+            journalData.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50 border-b";
+                tr.innerHTML = `
+                    <td class="p-3 whitespace-nowrap">${item.tanggal}</td>
+                    <td class="p-3">${item.jam}</td>
+                    <td class="p-3 font-medium">${item.namaGuru}</td>
+                    <td class="p-3">${item.kelas}</td>
+                    <td class="p-3">${item.mataPelajaran}</td>
+                    <td class="p-3">${item.materi}</td>
+                    <td class="p-3">${item.keterangan}</td>
+                    <td class="p-3 text-center">
+                        <button onclick="deleteEntry(${item.id})" class="text-red-500 hover:text-red-700 font-medium text-xs bg-red-50 hover:bg-red-100 px-2.5 py-1 rounded">
+                            Hapus
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Fungsi Export ke File Excel (.xlsx)
+        function exportToExcel() {
+            if (journalData.length === 0) {
+                alert('Tidak ada data untuk diunduh!');
+                return;
+            }
+
+            // Rapikan struktur kolom untuk file Excel
+            const formattedData = journalData.map((item, index) => ({
+                'No': index + 1,
+                'Tanggal': item.tanggal,
+                'Jam / Sesi': item.jam,
+                'Nama Guru': item.namaGuru,
+                'Kelas': item.kelas,
+                'Mata Pelajaran': item.mataPelajaran,
+                'Materi': item.materi,
+                'Keterangan': item.keterangan
+            }));
+
+            // Buat worksheet & workbook
+            const worksheet = XLSX.utils.json_to_sheet(formattedData);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "Jurnal Lab");
+
+            // Unduh file
+            const fileName = `Jurnal_Lab_Komputer_${new Date().toISOString().slice(0,10)}.xlsx`;
+            XLSX.writeFile(workbook, fileName);
+        }
+    </script>
+</body>
+</html>
